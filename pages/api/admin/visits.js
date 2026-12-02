@@ -19,25 +19,69 @@ export default async function handler(req, res) {
 
     const supabase = getAdminClient()
 
-    // Fetch daily visits from the database, grouped client-side for absolute simplicity and compatibility
-    const { data: visitsData, error } = await supabase
+    // Get total row count first so we can paginate past Supabase's 1,000-row query cap
+    const { count: totalRows, error: countError } = await supabase
       .from('visits')
-      .select('visit_date')
-      .order('visit_date', { ascending: false })
+      .select('id', { count: 'exact', head: true })
 
-    if (error) return res.status(500).json({ error: error.message })
+    if (countError) return res.status(500).json({ error: countError.message })
+    if (!totalRows) return res.status(200).json({ visits: [] })
 
-    // Aggregate counts per date
+    const pageSize = 1000
+    const totalPages = Math.ceil(totalRows / pageSize)
     const counts = {}
-    ;(visitsData || []).forEach(row => {
-      const d = row.visit_date
-      counts[d] = (counts[d] || 0) + 1
-    })
+    const addRows = (rows) => {
+      for (const row of rows) {
+        const d = row.visit_date
+        counts[d] = (counts[d] || 0) + 1
+      }
+    }
 
-    const visitsList = Object.entries(counts).map(([date, count]) => ({
-      visit_date: date,
-      unique_visitors: count
-    }))
+    // Order ascending so new visits inserted for today land at the end and don't shift earlier pages
+    const fetchPage = async (pageIdx) => {
+      const from = pageIdx * pageSize
+      const { data, error } = await supabase
+        .from('visits')
+        .select('visit_date')
+        .order('visit_date', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + pageSize - 1)
+
+      if (error) throw error
+      return data || []
+    }
+
+    // Fetch pages in bounded concurrent batches of 10
+    const batchSize = 10
+    let lastPageCount = 0
+    for (let start = 0; start < totalPages; start += batchSize) {
+      const end = Math.min(start + batchSize, totalPages)
+      const batchPromises = []
+      for (let p = start; p < end; p++) {
+        batchPromises.push(fetchPage(p))
+      }
+      const batchResults = await Promise.all(batchPromises)
+      for (const rows of batchResults) {
+        lastPageCount = rows.length
+        addRows(rows)
+      }
+    }
+
+    // Pick up any rows inserted after the initial head count
+    let extraPage = totalPages
+    while (lastPageCount === pageSize) {
+      const rows = await fetchPage(extraPage)
+      lastPageCount = rows.length
+      addRows(rows)
+      extraPage++
+    }
+
+    const visitsList = Object.entries(counts)
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([date, count]) => ({
+        visit_date: date,
+        unique_visitors: count
+      }))
 
     return res.status(200).json({ visits: visitsList })
   } catch (err) {
