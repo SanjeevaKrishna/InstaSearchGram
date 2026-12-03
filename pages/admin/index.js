@@ -5583,11 +5583,11 @@ export default function AdminPanel() {
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   {[
                     { id: 'auto', label: '⚡ Auto-Failover (All 5 Connected)', desc: 'Recommended: tries Server 1, cascades to 2/3/4/5 if blocked' },
-                    { id: 'server1', label: 'Server 1: Direct Web', desc: 'Default Instagram SSR web scrape' },
-                    { id: 'server2', label: 'Server 2: Mobile App API', desc: 'Native Android app API (bypasses web login walls)' },
-                    { id: 'server3', label: 'Server 3: Embed Frame', desc: 'Instagram Embed Frame API' },
-                    { id: 'server4', label: 'Server 4: Search Index', desc: 'Search engine crawler snapshot' },
-                    { id: 'server5', label: 'Server 5: Rotating UA', desc: 'Rotating User-Agent pool' },
+                    { id: 'server1', label: 'Server 1: Direct Web', desc: 'Default Instagram Desktop SSR web scrape' },
+                    { id: 'server2', label: 'Server 2: Mobile iOS', desc: 'Instagram iOS Safari mobile SSR scrape' },
+                    { id: 'server3', label: 'Server 3: Android Mobile', desc: 'Instagram Android Chrome mobile SSR scrape' },
+                    { id: 'server4', label: 'Server 4: Mobile Web (m.ig)', desc: 'Instagram m.instagram.com mobile subdomain' },
+                    { id: 'server5', label: 'Server 5: Rotating UA', desc: 'Rotating Edge / Firefox / macOS / iPad UA pool' },
                   ].map(srv => {
                     const active = scrapeServer === srv.id
                     return (

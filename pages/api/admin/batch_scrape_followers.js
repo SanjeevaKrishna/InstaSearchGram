@@ -126,7 +126,7 @@ export default async function handler(req, res) {
   while (true) {
     const { data, error } = await supabase
       .from("most_followed")
-      .select("id, name, instagram_handle, follower_history")
+      .select("id, name, instagram_handle, followers_count, follower_history")
       .not("instagram_handle", "is", null)
       .neq("instagram_handle", "")
       .range(from, from + 999)
@@ -265,6 +265,20 @@ export default async function handler(req, res) {
           throw new Error(`Zero follower count returned for @${profile.instagram_handle}`)
         }
 
+        // Outlier Sanity Guard: reject wildly implausible single-run spikes/drops (>2.5x or <0.3x vs median baseline)
+        const priorValidCounts = (Array.isArray(profile.follower_history) ? profile.follower_history : [])
+          .filter(h => h && h.date && h.date < todayStr && h.count > 0 && h.status !== 'Server Failed')
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .slice(-7)
+          .map(h => h.count)
+          .sort((a, b) => a - b)
+        const baseline = priorValidCounts.length > 0
+          ? priorValidCounts[Math.floor(priorValidCounts.length / 2)]
+          : (profile.followers_count || 0)
+        if (baseline >= 5000 && (count > baseline * 2.5 || count < baseline * 0.3)) {
+          throw new Error(`Anomalous follower count ${count.toLocaleString()} rejected vs baseline ${baseline.toLocaleString()} for @${cleanHandle}`)
+        }
+
         const formattedText = formatFollowersText(count)
 
         let history = Array.isArray(profile.follower_history) ? [...profile.follower_history] : []
@@ -295,7 +309,7 @@ export default async function handler(req, res) {
         valid.sort((a, b) => new Date(a.date) - new Date(b.date));
         if (valid.length >= 2) {
           const byDate = new Map();
-          valid.forEach(h => byDate.set(h.date, { date: h.date, count: h.count }));
+          valid.forEach(h => byDate.set(h.date, { ...h }));
           for (let i = 0; i < valid.length - 1; i++) {
             const prev = valid[i];
             const next = valid[i + 1];
