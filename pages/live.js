@@ -3180,11 +3180,14 @@ export default function LivePage({ initialLiveData = null, initialTab = 'most_fo
                     <span>View Prof</span>
                   </button>
                 ) : (
-                  selectedProfile.celebritySlug && (
+                  (selectedProfile.instagram_handle || selectedProfile.celebritySlug) && (
                     <button 
                       className="vote-dialog-btn btn-profile" 
                       onClick={() => {
-                        router.push(`/celebrity/${selectedProfile.celebritySlug}`)
+                        const targetSlug = selectedProfile.instagram_handle
+                          ? selectedProfile.instagram_handle.toLowerCase().trim().replace(/^@/, '').replace(/\./g, '-')
+                          : selectedProfile.celebritySlug
+                        router.push(`/profile/${encodeURIComponent(targetSlug)}`)
                         setSelectedProfile(null)
                       }}
                     >

@@ -6,7 +6,10 @@ export default function CelebrityRedirect() {
 
 export async function getServerSideProps(context) {
   const { slug, compare } = context.query
-  const decodedSlug = decodeURIComponent(slug || '').toLowerCase().trim()
+  const decodedSlug = decodeURIComponent(slug || '').toLowerCase().trim().replace(/^@/, '')
+  if (!decodedSlug) {
+    return { notFound: true }
+  }
 
   try {
     const { data: celebrity } = await supabase
@@ -15,9 +18,13 @@ export async function getServerSideProps(context) {
       .eq('slug', decodedSlug)
       .maybeSingle()
 
-    const targetHandle = (celebrity && celebrity.instagram_handle)
-      ? celebrity.instagram_handle.toLowerCase().trim().replace(/\./g, '-')
+    const rawTarget = (celebrity && celebrity.instagram_handle)
+      ? celebrity.instagram_handle
       : decodedSlug
+    const targetHandle = rawTarget.toLowerCase().trim().replace(/^@/, '').replace(/\./g, '-')
+    if (!targetHandle) {
+      return { notFound: true }
+    }
 
     const compareParam = compare ? `?compare=${encodeURIComponent(compare)}` : ''
     const dest = `/profile/${encodeURIComponent(targetHandle)}${compareParam}`
@@ -32,7 +39,7 @@ export async function getServerSideProps(context) {
     console.error('Error redirecting celebrity route:', err)
     return {
       redirect: {
-        destination: `/profile/${encodeURIComponent(decodedSlug)}`,
+        destination: `/profile/${encodeURIComponent(decodedSlug.replace(/\./g, '-'))}`,
         permanent: true,
       }
     }

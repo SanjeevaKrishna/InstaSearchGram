@@ -218,11 +218,11 @@ export default function ContactPage() {
               '@type': 'ContactPage',
               name: 'Contact Spialr',
               description: 'Contact Spialr for support, profile suggestions, business inquiries, and more.',
-              url: 'https://www.spialr.com/contact',
+              url: 'https://spialr.com/contact',
               mainEntity: {
                 '@type': 'Organization',
                 name: 'Spialr',
-                url: 'https://www.spialr.com',
+                url: 'https://spialr.com',
                 contactPoint: {
                   '@type': 'ContactPoint',
                   email: CONTACT_EMAIL,

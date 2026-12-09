@@ -4591,7 +4591,7 @@ export default function AdminPanel() {
                         >
                           {refreshing === cel.id ? (refreshProgress || '🔄 Scraping...') : '🔄 Refresh Stats'}
                         </button>
-                        <a href={`/celebrity/${cel.slug}`} target="_blank">
+                        <a href={`/profile/${(cel.instagram_handle || cel.slug || '').toLowerCase().trim().replace(/^@/, '').replace(/\./g, '-')}`} target="_blank">
                           <button className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12 }}>View</button>
                         </a>
                         <button className="btn btn-ghost" style={{ padding: '6px 12px', fontSize: 12 }}

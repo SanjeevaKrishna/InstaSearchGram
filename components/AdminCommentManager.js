@@ -173,7 +173,7 @@ export default function AdminCommentManager({ mostFollowed = [], celebrities = [
         photo_url: item.photo_url,
         followers_count: item.followers_count,
         targetType: 'celebrity',
-        liveUrl: `/celebrity/${item.slug || ''}`
+        liveUrl: `/profile/${(item.instagram_handle || item.slug || '').toLowerCase().trim().replace(/^@/, '').replace(/\./g, '-')}`
       }))
     }
   }, [section, liveAccounts, celebAccounts])
@@ -1003,7 +1003,7 @@ export default function AdminCommentManager({ mostFollowed = [], celebrities = [
                 const isSuggestion = section === 'suggestions' || comment.target_type === 'suggestion'
                 const profileName = isSuggestion ? 'Celebrity Suggestion' : (matchedAccount?.name || comment.target_slug)
                 const profileHandle = isSuggestion ? '🌟 Feature Request' : `@${matchedAccount?.instagram_handle || comment.target_slug}`
-                const liveUrl = isSuggestion ? '/all' : (section === 'live' ? `/profile/${comment.target_slug}` : `/celebrity/${comment.target_slug}`)
+                const liveUrl = isSuggestion ? '/all' : `/profile/${(matchedAccount?.instagram_handle || comment.target_slug || '').toLowerCase().trim().replace(/^@/, '').replace(/\./g, '-')}`
 
                 return (
                   <div

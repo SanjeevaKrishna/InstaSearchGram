@@ -155,9 +155,10 @@ function generateSiteMap(profiles = [], reels = [], blogPosts = []) {
      ${profiles
        .map((p) => {
          const slug = p.instagram_handle
-           ? p.instagram_handle.toLowerCase().trim().replace(/\./g, '-')
+           ? p.instagram_handle.toLowerCase().trim().replace(/^@/, '').replace(/\./g, '-')
            : p.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-')
-         const lastUpdated = p.updated_at ? new Date(p.updated_at).toISOString() : today
+         if (!slug) return ''
+         const lastUpdated = p.created_at ? new Date(p.created_at).toISOString() : today
          return `
      <url>
        <loc>${EXTERNAL_DATA_URL}/profile/${encodeURIComponent(slug)}</loc>
@@ -194,7 +195,7 @@ export async function getServerSideProps({ res }) {
     while (true) {
       const { data, error } = await supabase
         .from('most_followed')
-        .select('name, instagram_handle, followers_count, updated_at')
+        .select('name, instagram_handle, followers_count, created_at')
         .gte('followers_count', 100000)
         .range(page * pageSize, (page + 1) * pageSize - 1)
       if (error || !data || data.length === 0) break
