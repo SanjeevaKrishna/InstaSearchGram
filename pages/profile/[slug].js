@@ -1515,47 +1515,7 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
             )
           })()}
 
-
-          {/* Social Drama & Growth Meter widget */}
-          {isLosing ? (
-            <div className="card info-drama-card" style={{ background: 'var(--surface)', border: '1px solid rgba(239, 68, 68, 0.25)', boxShadow: '0 4px 14px rgba(0,0,0,0.04)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#ef4444', fontWeight: 800, fontSize: 15, fontFamily: 'var(--font-display)', marginBottom: 10 }}>
-                <Flame size={18} />
-                <span>Active Unfollow Trend</span>
-              </div>
-              <p className="info-drama-sentence" style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.65, margin: '0 0 16px', fontWeight: 500 }}>
-                <strong style={{ color: '#ef4444', fontWeight: 800 }}>{profile.name}</strong> is currently experiencing an active unfollow wave, dropping <strong style={{ color: '#ef4444', fontWeight: 800 }}>-{formatNumber(lostFollowers)}</strong> followers from their historical peak.
-              </p>
-              <div className="info-drama-stats">
-                <div className="info-drama-stat-item">
-                  <span style={{ color: 'var(--text-muted)' }}>Peak Mark:</span> <strong style={{ color: '#38bdf8', fontWeight: 800, marginLeft: 4 }}>{peakFollowers.toLocaleString()}</strong>
-                </div>
-                <div className="info-drama-stat-item">
-                  <span style={{ color: 'var(--text-muted)' }}>Total Dropped:</span> <strong style={{ color: '#ef4444', fontWeight: 800, marginLeft: 4 }}>-{formatNumber(lostFollowers)}</strong>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="card info-drama-card" style={{ background: 'var(--surface)', border: '1px solid rgba(16, 185, 129, 0.25)', boxShadow: '0 4px 14px rgba(0,0,0,0.04)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10b981', fontWeight: 800, fontSize: 15, fontFamily: 'var(--font-display)', marginBottom: 10 }}>
-                <TrendingUp size={18} />
-                <span>Peak Follower Momentum</span>
-              </div>
-              <p className="info-drama-sentence" style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.65, margin: '0 0 16px', fontWeight: 500 }}>
-                <strong style={{ color: '#38bdf8', fontWeight: 800 }}>{profile.name}</strong> is maintaining steady momentum at their historical peak with positive daily activity.
-              </p>
-              <div className="info-drama-stats">
-                <div className="info-drama-stat-item">
-                  <span style={{ color: 'var(--text-muted)' }}>Peak Mark:</span> <strong style={{ color: '#38bdf8', fontWeight: 800, marginLeft: 4 }}>{peakFollowers.toLocaleString()}</strong>
-                </div>
-                <div className="info-drama-stat-item">
-                  <span style={{ color: 'var(--text-muted)' }}>Status:</span> <strong style={{ color: '#10b981', fontWeight: 800, marginLeft: 4 }}>Peak Achieved</strong>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 🏆 Milestones Block (Below Active Unfollow Trend / Peak Momentum) */}
+          {/* 🏆 Milestones Block */}
           {reversedMilestones.length > 0 && (
             <div className="card info-drama-card" style={{
               background: 'var(--surface)',
@@ -2525,6 +2485,45 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
             )
           })()
         )}
+
+          {/* Social Drama & Growth Meter widget (Below Daily Growth Pulse) */}
+          {isLosing ? (
+            <div className="card info-drama-card" style={{ marginTop: 20, background: 'var(--surface)', border: '1px solid rgba(239, 68, 68, 0.25)', boxShadow: '0 4px 14px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#ef4444', fontWeight: 800, fontSize: 15, fontFamily: 'var(--font-display)', marginBottom: 10 }}>
+                <Flame size={18} />
+                <span>Active Unfollow Trend</span>
+              </div>
+              <p className="info-drama-sentence" style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.65, margin: '0 0 16px', fontWeight: 500 }}>
+                <strong style={{ color: '#ef4444', fontWeight: 800 }}>{profile.name}</strong> is currently experiencing an active unfollow wave, dropping <strong style={{ color: '#ef4444', fontWeight: 800 }}>-{formatNumber(lostFollowers)}</strong> followers from their historical peak.
+              </p>
+              <div className="info-drama-stats">
+                <div className="info-drama-stat-item">
+                  <span style={{ color: 'var(--text-muted)' }}>Peak Mark:</span> <strong style={{ color: '#38bdf8', fontWeight: 800, marginLeft: 4 }}>{peakFollowers.toLocaleString()}</strong>
+                </div>
+                <div className="info-drama-stat-item">
+                  <span style={{ color: 'var(--text-muted)' }}>Total Dropped:</span> <strong style={{ color: '#ef4444', fontWeight: 800, marginLeft: 4 }}>-{formatNumber(lostFollowers)}</strong>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="card info-drama-card" style={{ marginTop: 20, background: 'var(--surface)', border: '1px solid rgba(16, 185, 129, 0.25)', boxShadow: '0 4px 14px rgba(0,0,0,0.04)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10b981', fontWeight: 800, fontSize: 15, fontFamily: 'var(--font-display)', marginBottom: 10 }}>
+                <TrendingUp size={18} />
+                <span>Peak Follower Momentum</span>
+              </div>
+              <p className="info-drama-sentence" style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.65, margin: '0 0 16px', fontWeight: 500 }}>
+                <strong style={{ color: '#38bdf8', fontWeight: 800 }}>{profile.name}</strong> is maintaining steady momentum at their historical peak with positive daily activity.
+              </p>
+              <div className="info-drama-stats">
+                <div className="info-drama-stat-item">
+                  <span style={{ color: 'var(--text-muted)' }}>Peak Mark:</span> <strong style={{ color: '#38bdf8', fontWeight: 800, marginLeft: 4 }}>{peakFollowers.toLocaleString()}</strong>
+                </div>
+                <div className="info-drama-stat-item">
+                  <span style={{ color: 'var(--text-muted)' }}>Status:</span> <strong style={{ color: '#10b981', fontWeight: 800, marginLeft: 4 }}>Peak Achieved</strong>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* ─── Rectangular Outlined Head-to-Head Comparison Box (Clean & Professional) ─── */}
           <div
