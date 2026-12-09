@@ -1364,6 +1364,94 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
             </div>
           </div>
 
+          {/* Daily Growth USP Spotlight Box (Directly below Live Follower Count & above Active Unfollow Trend) */}
+          <div
+            className="card info-drama-card"
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border)',
+              boxShadow: '0 4px 16px rgba(0,0,0,0.04)',
+              position: 'relative',
+              overflow: 'hidden'
+            }}
+          >
+            <div style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 3,
+              background: 'linear-gradient(90deg, #10b981, #0ea5e9)'
+            }} />
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 800, color: '#059669', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
+                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px #10b981', display: 'inline-block', animation: 'pulse-dot 1.5s ease-in-out infinite' }} />
+                <Activity size={15} />
+                <span>Daily Growth · India Live Tracker</span>
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', background: 'var(--surface2)', border: '1px solid var(--border)', padding: '2px 9px', borderRadius: 100 }}>
+                Main Leaderboard
+              </span>
+            </div>
+
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', lineHeight: 1.35, marginBottom: 6 }}>
+              View live who is gaining and losing followers in India today
+            </div>
+
+            <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.55, margin: '0 0 16px' }}>
+              Compare 24-hour viral surges, fastest rising creators, and active unfollow waves across 1,290+ tracked Instagram accounts.
+            </p>
+
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link
+                href="/live?tab=daily_growth"
+                style={{
+                  flex: '1 1 200px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  padding: '11px 16px',
+                  borderRadius: 12,
+                  background: '#059669',
+                  color: '#ffffff',
+                  fontSize: 13.5,
+                  fontWeight: 750,
+                  textDecoration: 'none',
+                  boxShadow: '0 2px 10px rgba(5, 150, 105, 0.22)',
+                  transition: 'opacity 0.15s ease'
+                }}
+              >
+                <TrendingUp size={16} />
+                <span>Explore Live Daily Growth</span>
+                <ArrowUpRight size={15} />
+              </Link>
+
+              <Link
+                href="/live?tab=daily_growth&mode=losers"
+                style={{
+                  flex: '1 1 180px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 7,
+                  padding: '11px 14px',
+                  borderRadius: 12,
+                  background: 'var(--surface2)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--border)',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  textDecoration: 'none'
+                }}
+              >
+                <TrendingDown size={15} color="#ef4444" />
+                <span>Who&apos;s Losing Followers</span>
+              </Link>
+            </div>
+          </div>
+
 
           {/* Social Drama & Growth Meter widget */}
           {isLosing ? (

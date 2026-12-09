@@ -315,14 +315,14 @@ const playSound = (type) => {
   }
 }
 
-export default function LivePage({ initialLiveData = null, initialTab = 'most_followed' }) {
+export default function LivePage({ initialLiveData = null, initialTab = 'most_followed', initialGrowthMode = 'gainers' }) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState(initialTab) // 'most_followed' or 'daily_growth'
   const [liveData, setLiveData] = useState(initialLiveData || { live_date: '', most_followed: [], viral_reels: [] })
   const profileCount = initialLiveData?.most_followed?.length || 'thousands of'
 
   // Daily Growth velocity states
-  const [growthMode, setGrowthMode] = useState('gainers') // 'gainers' or 'losers'
+  const [growthMode, setGrowthMode] = useState(initialGrowthMode) // 'gainers' or 'losers'
   const [growthLimit, setGrowthLimit] = useState(50)
   const [isGrowthDropdownOpen, setIsGrowthDropdownOpen] = useState(false)
   const [sectionSortMode, setSectionSortMode] = useState('most_followed') // 'most_followed' | 'daily_growth'
@@ -339,6 +339,13 @@ export default function LivePage({ initialLiveData = null, initialTab = 'most_fo
       }
     }
   }, [router.isReady, router.query.tab])
+
+  useEffect(() => {
+    if (router.isReady && router.query.mode) {
+      if (router.query.mode === 'losers') setGrowthMode('losers')
+      else if (router.query.mode === 'gainers') setGrowthMode('gainers')
+    }
+  }, [router.isReady, router.query.mode])
 
   const handleTabChange = (tab) => {
     const targetTab = tab === 'voting' ? 'daily_growth' : tab
@@ -3934,6 +3941,7 @@ export async function getServerSideProps(context) {
   try {
     const queryTab = context?.query?.tab
     const initialTab = (queryTab === 'voting' || queryTab === 'daily_growth') ? 'daily_growth' : 'most_followed'
+    const initialGrowthMode = context?.query?.mode === 'losers' ? 'losers' : 'gainers'
 
     async function fetchAllMostFollowed() {
       let all = []
@@ -3995,6 +4003,7 @@ export async function getServerSideProps(context) {
     return {
       props: {
         initialTab,
+        initialGrowthMode,
         initialLiveData: {
           live_date: settingsData?.live_date || currentDate,
           most_followed: proxyProfileImages(profilesData || []),
