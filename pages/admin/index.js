@@ -2263,6 +2263,28 @@ export default function AdminPanel() {
   }
 
   const [visits, setVisits] = useState([])
+  const [visitorFilter, setVisitorFilter] = useState('humans') // 'humans' | 'bots' | 'all'
+  const [selectedVisitDate, setSelectedVisitDate] = useState('')
+  const [visitDetail, setVisitDetail] = useState(null)
+  const [loadingVisitDetail, setLoadingVisitDetail] = useState(false)
+
+  const loadVisitorAnalytics = async (dateOverride = selectedVisitDate, filterOverride = visitorFilter) => {
+    setLoadingVisitDetail(true)
+    try {
+      const params = new URLSearchParams()
+      if (dateOverride) params.set('date', dateOverride)
+      if (filterOverride) params.set('filter', filterOverride)
+      const res = await adminFetch(`/api/admin/visits?${params.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        setVisits(data.visits || [])
+        if (data.selectedDate) setSelectedVisitDate(data.selectedDate)
+        setVisitDetail(data.detail || null)
+      }
+    } finally {
+      setLoadingVisitDetail(false)
+    }
+  }
 
 
 
@@ -2783,11 +2805,7 @@ export default function AdminPanel() {
         loadGrowthSettings()
       }
       if (tab === 'visitors') {
-        const res = await adminFetch('/api/admin/visits')
-        if (res.ok) {
-          const data = await res.json()
-          setVisits(data.visits || [])
-        }
+        await loadVisitorAnalytics(selectedVisitDate, visitorFilter)
       }
 
       if (tab === 'profile_comments') {
@@ -6320,46 +6338,447 @@ export default function AdminPanel() {
 
 
         {/* ── VISITORS TAB ──────────────────────────────────────────────── */}
-        {tab === 'visitors' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 22 }}>
-                Daily Unique Visitors
-              </h2>
-            </div>
+        {tab === 'visitors' && (() => {
+          const fmtDuration = (sec) => {
+            const s = Math.max(0, Math.round(Number(sec) || 0))
+            if (s < 60) return `${s}s`
+            const m = Math.floor(s / 60)
+            const rem = s % 60
+            return rem > 0 ? `${m}m ${rem}s` : `${m}m`
+          }
 
-            {loadingData ? (
-              <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><div className="spinner" /></div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {visits.length === 0 ? (
-                  <div className="card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-                    No visitor statistics tracked yet. Visits will automatically start logging when users visit the public pages.
-                  </div>
-                ) : (
-                  <div style={{ border: '1px solid var(--border)', borderRadius: 16, background: 'var(--surface)', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
-                    {/* Header */}
-                    <div style={{ display: 'flex', padding: '14px 20px', background: 'var(--surface2)', borderBottom: '1px solid var(--border)', fontSize: 11, fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                      <div style={{ flex: 1 }}>Date</div>
-                      <div style={{ width: 180, textAlign: 'right' }}>Unique Visitors Count</div>
+          const srcLabel = (src, ref) => {
+            if (src === 'google') return 'Google Search'
+            if (src === 'instagram') return 'Instagram'
+            if (src === 'youtube') return 'YouTube'
+            if (src === 'bing') return 'Bing Search'
+            if (src === 'facebook') return 'Facebook'
+            if (src === 'x') return 'X / Twitter'
+            if (src === 'reddit') return 'Reddit'
+            if (src === 'direct') return 'Direct / Bookmark'
+            return ref ? `Referral (${ref})` : 'Other Referral'
+          }
+
+          const ov = visitDetail?.overview
+          const gf = visitDetail?.googleFunnel
+          const isSelectedLegacyOnly = ov && ov.humanVisitors === 0 && ov.botVisitors === 0 && ov.pendingVisitors === 0 && ov.legacyVisitors > 0
+
+          return (
+            <div>
+              {/* Header + Filter Controls */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18, flexWrap: 'wrap', gap: 12 }}>
+                <div>
+                  <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 22, margin: 0 }}>
+                    Human Visitor Analytics &amp; Page Journeys
+                  </h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+                    Separates verified humans from bots, tracks Google Search landings, Daily Growth clicks, and time spent per page.
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  {visits.length > 0 && (
+                    <select
+                      value={selectedVisitDate || ''}
+                      onChange={(e) => {
+                        const d = e.target.value
+                        setSelectedVisitDate(d)
+                        loadVisitorAnalytics(d, visitorFilter)
+                      }}
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        border: '1px solid var(--border)',
+                        background: 'var(--surface)',
+                        color: 'var(--text)',
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {visits.map(v => (
+                        <option key={v.visit_date} value={v.visit_date}>
+                          {v.visit_date} {v.is_upgraded ? `(${v.human_visitors} humans / ${v.bot_visitors + v.pending_visitors} bots)` : `(${v.unique_visitors} legacy raw)`}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => loadVisitorAnalytics(selectedVisitDate, visitorFilter)}
+                    disabled={loadingVisitDetail}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: 10,
+                      border: '1px solid var(--border)',
+                      background: 'var(--surface2)',
+                      color: 'var(--text)',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {loadingVisitDetail ? 'Refreshing...' : 'Refresh'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Audience Filter Pills */}
+              <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+                {[
+                  { id: 'humans', label: 'Real Human Visitors Only' },
+                  { id: 'bots', label: 'Bots & Unverified Crawlers' },
+                  { id: 'all', label: 'All Raw Traffic (Humans + Bots)' },
+                ].map(pill => {
+                  const active = visitorFilter === pill.id
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => {
+                        setVisitorFilter(pill.id)
+                        loadVisitorAnalytics(selectedVisitDate, pill.id)
+                      }}
+                      style={{
+                        padding: '8px 14px',
+                        borderRadius: 100,
+                        fontSize: 12.5,
+                        fontWeight: active ? 800 : 600,
+                        background: active ? 'var(--accent)' : 'var(--surface)',
+                        color: active ? '#fff' : 'var(--text-muted)',
+                        border: `1px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease'
+                      }}
+                    >
+                      {pill.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              {loadingData && visits.length === 0 ? (
+                <div style={{ display: 'flex', justifyContent: 'center', padding: 40 }}><div className="spinner" /></div>
+              ) : visits.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                  No visitor statistics tracked yet. Visits will automatically start logging when users visit the public pages.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                  {isSelectedLegacyOnly && (
+                    <div style={{
+                      padding: '12px 16px',
+                      borderRadius: 12,
+                      background: 'rgba(245, 158, 11, 0.08)',
+                      border: '1px solid rgba(245, 158, 11, 0.25)',
+                      fontSize: 12.5,
+                      color: '#b45309',
+                      lineHeight: 1.5
+                    }}>
+                      <strong>Legacy Date ({visitDetail.date}):</strong> This date was logged before the human-behavior &amp; page-journey upgrade, so only raw IP count ({ov.legacyVisitors.toLocaleString()}) is stored. Select today&apos;s date or newer dates to see real humans vs bots, Google search funnels, time spent, and clicked paths.
                     </div>
-                    {/* Rows */}
-                    {visits.map(v => (
-                      <div key={v.visit_date} style={{ display: 'flex', padding: '14px 20px', borderBottom: '1px solid var(--border)', alignItems: 'center' }}>
-                        <div style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>
-                          📅 {new Date(v.visit_date).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                  )}
+
+                  {/* Top 4 KPI Summary Cards */}
+                  {ov && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                      <div className="card" style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                          {visitorFilter === 'humans' ? 'Real Human Visitors' : visitorFilter === 'bots' ? 'Bots & Unverified' : 'Total Raw Visits'}
                         </div>
-                        <div style={{ width: 180, textAlign: 'right', fontWeight: 700, fontSize: 16, color: 'var(--accent)' }}>
-                          {v.unique_visitors.toLocaleString()} visitor{v.unique_visitors !== 1 ? 's' : ''}
+                        <div style={{ fontSize: 28, fontWeight: 900, fontFamily: 'var(--font-display)', color: visitorFilter === 'humans' ? '#059669' : 'var(--accent)', margin: '6px 0 4px' }}>
+                          {ov.filteredCount.toLocaleString()}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {ov.botVisitors + ov.pendingVisitors > 0
+                            ? `${ov.humanVisitors} humans · ${ov.botVisitors} bots · ${ov.pendingVisitors} instant exits`
+                            : `${ov.totalRaw.toLocaleString()} total recorded on ${visitDetail.date}`}
                         </div>
                       </div>
-                    ))}
+
+                      <div className="card" style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                          Avg. Time Spent
+                        </div>
+                        <div style={{ fontSize: 28, fontWeight: 900, fontFamily: 'var(--font-display)', color: '#0284c7', margin: '6px 0 4px' }}>
+                          {fmtDuration(ov.avgDurationSec)}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {ov.avgPagesPerVisitor} pages / visitor · {ov.mobileCount} mobile / {ov.desktopCount} desktop
+                        </div>
+                      </div>
+
+                      <div className="card" style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                          Explored vs Bounced
+                        </div>
+                        <div style={{ fontSize: 28, fontWeight: 900, fontFamily: 'var(--font-display)', color: ov.bounceRatePct > 70 ? '#dc2626' : '#7c3aed', margin: '6px 0 4px' }}>
+                          {100 - ov.bounceRatePct}% Explored
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {ov.exploredCount} visited 2+ pages · {ov.bouncedCount} left after 1 page ({ov.bounceRatePct}%)
+                        </div>
+                      </div>
+
+                      <div className="card" style={{ padding: '16px 18px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-dim)', letterSpacing: '0.04em' }}>
+                          Daily Growth &amp; Trending Reach
+                        </div>
+                        <div style={{ fontSize: 28, fontWeight: 900, fontFamily: 'var(--font-display)', color: '#ea580c', margin: '6px 0 4px' }}>
+                          {ov.dailyGrowthPct}% <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-muted)' }}>to /live</span>
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                          {ov.dailyGrowthCount} visited Daily Growth · {ov.trendingCount} visited Trending ({ov.trendingPct}%)
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Google Search -> Profile -> Explore / Daily Growth Funnel */}
+                  {gf && !isSelectedLegacyOnly && (
+                    <div className="card" style={{ padding: '20px', borderRadius: 16, border: '1px solid var(--border)', background: 'var(--surface)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 800 }}>
+                            Google Search Visitor Behavior ({visitDetail.date})
+                          </h3>
+                          <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
+                            Tracks visitors arriving from Google Search — whether they bounce after 1 creator page or click into Daily Growth / Most Viewed.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                        {[
+                          { label: 'Google Arrivals', value: gf.googleTotal, sub: 'Total from Google', color: '#2563eb' },
+                          { label: 'Landed on Creator Page', value: gf.googleProfileLanding, sub: 'Started on /profile/...', color: '#4f46e5' },
+                          { label: 'Bounced (1 Page Only)', value: gf.googleProfileBounced, sub: 'Left after celeb page', color: '#dc2626' },
+                          { label: 'Explored Site (2+ Pages)', value: gf.googleProfileExplored, sub: 'Clicked further inside', color: '#059669' },
+                          { label: 'Visited Daily Growth', value: gf.googleToDailyGrowth, sub: 'Clicked /live (Main USP)', color: '#ea580c' },
+                          { label: 'Visited Most Viewed / Trending', value: gf.googleToTrending, sub: 'Clicked /trending or reels', color: '#9333ea' },
+                        ].map((box, idx) => (
+                          <div key={idx} style={{ padding: '12px 14px', borderRadius: 12, background: 'var(--surface2)', border: '1px solid var(--border)' }}>
+                            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)' }}>{box.label}</div>
+                            <div style={{ fontSize: 22, fontWeight: 900, color: box.color, margin: '4px 0 2px', fontFamily: 'var(--font-display)' }}>
+                              {box.value}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>{box.sub}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Top Watched Pages + Traffic Sources */}
+                  {visitDetail && !isSelectedLegacyOnly && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+                      {/* Top Watched Pages */}
+                      <div style={{ border: '1px solid var(--border)', borderRadius: 16, background: 'var(--surface)', overflow: 'hidden' }}>
+                        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                          <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>Top Pages Watched ({visitDetail.date})</h3>
+                        </div>
+                        {visitDetail.topPages.length === 0 ? (
+                          <div style={{ padding: 24, fontSize: 13, color: 'var(--text-muted)', textAlign: 'center' }}>
+                            No page-level views logged for this filter yet.
+                          </div>
+                        ) : (
+                          <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+                            {visitDetail.topPages.map((pg, idx) => (
+                              <div key={pg.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 16px', borderBottom: '1px solid var(--border)', gap: 10 }}>
+                                <div style={{ minWidth: 0, flex: 1 }}>
+                                  <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {idx + 1}. {pg.label}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                                    {pg.path} · {pg.landings} landing{pg.landings !== 1 ? 's' : ''} · {pg.bounces} bounce{pg.bounces !== 1 ? 's' : ''}
+                                  </div>
+                                </div>
+                                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--accent)' }}>
+                                    {pg.visitors} {pg.visitors === 1 ? 'visitor' : 'visitors'}
+                                  </div>
+                                  <div style={{ fontSize: 11, color: '#0284c7', fontWeight: 700 }}>
+                                    Avg {fmtDuration(pg.avgDurationSec)}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Traffic Sources */}
+                      <div style={{ border: '1px solid var(--border)', borderRadius: 16, background: 'var(--surface)', overflow: 'hidden' }}>
+                        <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', background: 'var(--surface2)' }}>
+                          <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>Traffic Sources ({visitDetail.date})</h3>
+                        </div>
+                        {visitDetail.sources.length === 0 ? (
+                          <div style={{ padding: 24, fontSize: 13, color: 'var(--text-muted)', textAlign: 'center' }}>
+                            No source data recorded for this filter yet.
+                          </div>
+                        ) : (
+                          <div>
+                            {visitDetail.sources.map(s => (
+                              <div key={s.source} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--border)' }}>
+                                <div>
+                                  <div style={{ fontSize: 13.5, fontWeight: 700 }}>{srcLabel(s.source)}</div>
+                                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                                    {s.exploredCount} explored 2+ pages
+                                  </div>
+                                </div>
+                                <div style={{ textAlign: 'right' }}>
+                                  <div style={{ fontSize: 14, fontWeight: 800, color: '#059669' }}>{s.count} visitors</div>
+                                  <div style={{ fontSize: 11, color: '#0284c7', fontWeight: 700 }}>Avg {fmtDuration(s.avgDurationSec)}</div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Individual Real User Journeys */}
+                  {visitDetail && !isSelectedLegacyOnly && (
+                    <div style={{ border: '1px solid var(--border)', borderRadius: 16, background: 'var(--surface)', overflow: 'hidden' }}>
+                      <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)', background: 'var(--surface2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
+                            Individual Visitor Paths &amp; Time Spent ({visitDetail.journeys.length})
+                          </h3>
+                          <p style={{ margin: '2px 0 0', fontSize: 11.5, color: 'var(--text-muted)' }}>
+                            Exact anonymized sequence of pages watched by each visitor on {visitDetail.date}.
+                          </p>
+                        </div>
+                      </div>
+
+                      {visitDetail.journeys.length === 0 ? (
+                        <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+                          No {visitorFilter === 'humans' ? 'verified human' : ''} journeys recorded yet on {visitDetail.date}. Once visitors open public pages after this update, every real path will appear here live.
+                        </div>
+                      ) : (
+                        <div style={{ maxHeight: 440, overflowY: 'auto' }}>
+                          {visitDetail.journeys.map((j, idx) => (
+                            <div key={j.id + '_' + idx} style={{ padding: '14px 18px', borderBottom: '1px solid var(--border)' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <span style={{ fontSize: 11.5, fontWeight: 800, background: 'var(--surface2)', border: '1px solid var(--border)', padding: '2px 8px', borderRadius: 6 }}>
+                                    Visitor #{idx + 1} · {j.dev === 'mobile' ? 'Mobile' : 'Desktop'}
+                                  </span>
+                                  <span style={{
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    padding: '2px 8px',
+                                    borderRadius: 6,
+                                    background: j.src === 'google' ? 'rgba(37,99,235,0.1)' : 'rgba(100,116,139,0.1)',
+                                    color: j.src === 'google' ? '#2563eb' : 'var(--text-muted)'
+                                  }}>
+                                    {srcLabel(j.src, j.ref)}
+                                  </span>
+                                  {j.visitedDailyGrowth && (
+                                    <span style={{ fontSize: 11, fontWeight: 750, background: 'rgba(234,88,12,0.12)', color: '#ea580c', padding: '2px 8px', borderRadius: 6 }}>
+                                      Visited Daily Growth
+                                    </span>
+                                  )}
+                                  {j.visitedTrending && (
+                                    <span style={{ fontSize: 11, fontWeight: 750, background: 'rgba(147,51,234,0.12)', color: '#9333ea', padding: '2px 8px', borderRadius: 6 }}>
+                                      Visited Trending
+                                    </span>
+                                  )}
+                                  {j.bounced && (
+                                    <span style={{ fontSize: 11, fontWeight: 700, background: 'rgba(220,38,38,0.1)', color: '#dc2626', padding: '2px 8px', borderRadius: 6 }}>
+                                      Bounced (1 page)
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: 12, fontWeight: 750, color: '#0284c7' }}>
+                                  {j.ts ? new Date(j.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''} · Total Time: {fmtDuration(j.dur)}
+                                </div>
+                              </div>
+
+                              {/* Click Path Pills */}
+                              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 12 }}>
+                                {j.pages.map((pg, pIdx) => (
+                                  <span key={pIdx} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                                    <span style={{
+                                      padding: '3px 9px',
+                                      borderRadius: 8,
+                                      background: pg.path === '/live' ? 'rgba(234,88,12,0.1)' : pg.path === '/trending' ? 'rgba(147,51,234,0.1)' : 'var(--surface2)',
+                                      border: '1px solid var(--border)',
+                                      fontWeight: 650,
+                                      color: 'var(--text)'
+                                    }}>
+                                      {pg.label} <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>({fmtDuration(pg.sec)})</span>
+                                    </span>
+                                    {pIdx < j.pages.length - 1 && <span style={{ color: 'var(--text-dim)', fontWeight: 800 }}>→</span>}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Daily History Breakdown Table */}
+                  <div style={{ border: '1px solid var(--border)', borderRadius: 16, background: 'var(--surface)', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
+                    <div style={{ padding: '14px 20px', background: 'var(--surface2)', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>Daily Visitor History ({visits.length} days)</h3>
+                      <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Click any row to inspect that day</span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 0.9fr 0.9fr 0.8fr 0.8fr', padding: '12px 20px', background: 'var(--surface2)', borderBottom: '1px solid var(--border)', fontSize: 11, fontWeight: 700, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em', gap: 8 }}>
+                      <div>Date</div>
+                      <div style={{ textAlign: 'right' }}>Real Humans</div>
+                      <div style={{ textAlign: 'right' }}>Bots Filtered</div>
+                      <div style={{ textAlign: 'right' }}>Avg Time</div>
+                      <div style={{ textAlign: 'right' }}>Total Raw</div>
+                    </div>
+                    {visits.map(v => {
+                      const isSel = v.visit_date === selectedVisitDate
+                      return (
+                        <div
+                          key={v.visit_date}
+                          onClick={() => {
+                            setSelectedVisitDate(v.visit_date)
+                            loadVisitorAnalytics(v.visit_date, visitorFilter)
+                          }}
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1.6fr 0.9fr 0.9fr 0.8fr 0.8fr',
+                            padding: '13px 20px',
+                            borderBottom: '1px solid var(--border)',
+                            alignItems: 'center',
+                            gap: 8,
+                            cursor: 'pointer',
+                            background: isSel ? 'rgba(99, 102, 241, 0.06)' : 'transparent'
+                          }}
+                        >
+                          <div style={{ fontWeight: 650, fontSize: 13.5 }}>
+                            {v.visit_date} · {new Date(v.visit_date + 'T00:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+                          </div>
+                          <div style={{ textAlign: 'right', fontWeight: 800, fontSize: 14.5, color: v.is_upgraded ? '#059669' : 'var(--text-muted)' }}>
+                            {v.is_upgraded ? v.human_visitors.toLocaleString() : 'Legacy'}
+                          </div>
+                          <div style={{ textAlign: 'right', fontSize: 13, color: 'var(--text-muted)' }}>
+                            {v.is_upgraded ? (v.bot_visitors + v.pending_visitors).toLocaleString() : '—'}
+                          </div>
+                          <div style={{ textAlign: 'right', fontSize: 13, color: '#0284c7', fontWeight: 700 }}>
+                            {v.is_upgraded && v.human_visitors > 0 ? fmtDuration(v.avg_duration) : '—'}
+                          </div>
+                          <div style={{ textAlign: 'right', fontWeight: 700, fontSize: 14, color: 'var(--accent)' }}>
+                            {v.unique_visitors.toLocaleString()}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+                </div>
+              )}
+            </div>
+          )
+        })()}
 
         {/* ── TRENDING REELS TAB ────────────────────────────────────────── */}
         {tab === 'reels' && (

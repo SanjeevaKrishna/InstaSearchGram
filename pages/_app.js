@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import '../styles/globals.css'
 import Head from 'next/head'
@@ -11,13 +11,209 @@ import Footer from '../components/Footer'
 export default function App({ Component, pageProps }) {
   const router = useRouter()
   const isAdmin = router.pathname.startsWith('/admin')
+  const trackerRef = useRef({
+    activePath: null,
+    visibleSince: null,
+    accumulatedMs: 0,
+    interacted: false,
+    humanSent: false,
+    lastSentViewKey: '',
+  })
 
   useEffect(() => {
-    // Record page visit on load/path change, excluding admin and API paths
-    if (!router.pathname.startsWith('/admin') && !router.pathname.startsWith('/api')) {
-      fetch('/api/visit', { method: 'POST' }).catch(() => {})
+    if (typeof window === 'undefined') return
+    if (router.pathname.startsWith('/admin') || router.pathname.startsWith('/api')) return
+
+    const t = trackerRef.current
+
+    const getBotHint = () => {
+      try {
+        if (navigator.webdriver) return true
+        if (!window.screen || window.screen.width === 0 || window.screen.height === 0) return true
+      } catch {}
+      return false
+    }
+
+    const getDevice = () => (window.innerWidth <= 768 ? 'mobile' : 'desktop')
+
+    const sendVisitPayload = (payload, useBeacon = false) => {
+      try {
+        const json = JSON.stringify(payload)
+        if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
+          const blob = new Blob([json], { type: 'application/json' })
+          if (navigator.sendBeacon('/api/visit', blob)) return
+        }
+        fetch('/api/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: json,
+          keepalive: useBeacon,
+        }).catch(() => {})
+      } catch {}
+    }
+
+    const collectDeltaSec = () => {
+      let ms = t.accumulatedMs
+      if (t.visibleSince && !document.hidden) {
+        ms += Date.now() - t.visibleSince
+      }
+      t.accumulatedMs = 0
+      t.visibleSince = document.hidden ? null : Date.now()
+      return Math.max(0, Math.round(ms / 1000))
+    }
+
+    const flushPageTime = (eventName = 'ping', useBeacon = false) => {
+      if (!t.activePath) return
+      const deltaSec = collectDeltaSec()
+      if (deltaSec <= 0 && !(t.interacted && !t.humanSent)) return
+      if (t.interacted) t.humanSent = true
+      sendVisitPayload(
+        {
+          event: eventName,
+          path: t.activePath,
+          deltaSec,
+          interacted: t.interacted,
+          isBotHint: getBotHint(),
+          device: getDevice(),
+        },
+        useBeacon
+      )
+    }
+
+    const onInteract = () => {
+      if (!t.interacted) {
+        t.interacted = true
+        if (!t.humanSent && t.activePath) {
+          t.humanSent = true
+          const deltaSec = collectDeltaSec()
+          sendVisitPayload({
+            event: 'ping',
+            path: t.activePath,
+            deltaSec,
+            interacted: true,
+            isBotHint: getBotHint(),
+            device: getDevice(),
+          })
+        }
+      }
+    }
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        flushPageTime('leave', true)
+      } else {
+        t.visibleSince = Date.now()
+      }
+    }
+
+    const onPageHide = () => {
+      flushPageTime('leave', true)
+    }
+
+    const interactEvents = ['pointerdown', 'touchstart', 'keydown', 'scroll', 'wheel', 'mousemove']
+    interactEvents.forEach(ev => window.addEventListener(ev, onInteract, { passive: true }))
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pagehide', onPageHide)
+
+    const heartbeat = setInterval(() => {
+      if (!document.hidden && t.activePath) {
+        flushPageTime('ping', false)
+      }
+    }, 20000)
+
+    return () => {
+      interactEvents.forEach(ev => window.removeEventListener(ev, onInteract))
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('pagehide', onPageHide)
+      clearInterval(heartbeat)
     }
   }, [router.pathname])
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !router.isReady) return
+    if (router.pathname.startsWith('/admin') || router.pathname.startsWith('/api')) return
+
+    const cleanPath = (router.asPath.split('?')[0].split('#')[0] || '/').trim() || '/'
+    const t = trackerRef.current
+
+    // Flush dwell time for previous page on route navigation
+    if (t.activePath && t.activePath !== cleanPath) {
+      let ms = t.accumulatedMs
+      if (t.visibleSince && !document.hidden) ms += Date.now() - t.visibleSince
+      const deltaSec = Math.max(0, Math.round(ms / 1000))
+      if (deltaSec > 0 || (t.interacted && !t.humanSent)) {
+        if (t.interacted) t.humanSent = true
+        try {
+          const blob = new Blob([
+            JSON.stringify({
+              event: 'leave',
+              path: t.activePath,
+              deltaSec,
+              interacted: t.interacted,
+              isBotHint: Boolean(navigator.webdriver),
+              device: window.innerWidth <= 768 ? 'mobile' : 'desktop',
+            }),
+          ], { type: 'application/json' })
+          if (!navigator.sendBeacon || !navigator.sendBeacon('/api/visit', blob)) {
+            fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: blob, keepalive: true }).catch(() => {})
+          }
+        } catch {}
+      }
+      t.accumulatedMs = 0
+    }
+
+    t.activePath = cleanPath
+    t.visibleSince = document.hidden ? null : Date.now()
+
+    const timer = setTimeout(() => {
+      const now = Date.now()
+      if (t.lastSentViewKey === cleanPath && now - (t.lastSentViewAt || 0) < 2000) return
+      t.lastSentViewKey = cleanPath
+      t.lastSentViewAt = now
+      if (t.interacted) t.humanSent = true
+      fetch('/api/visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'view',
+          path: cleanPath,
+          referrer: document.referrer || '',
+          interacted: t.interacted,
+          isBotHint: Boolean(navigator.webdriver || !window.screen || window.screen.width === 0),
+          device: window.innerWidth <= 768 ? 'mobile' : 'desktop',
+        }),
+      }).catch(() => {})
+    }, 450)
+
+    // Confirm human dwell after 4s visible stay even if user only reads without scrolling
+    const dwellTimer = setTimeout(() => {
+      if (!document.hidden && t.activePath === cleanPath && !t.humanSent) {
+        let ms = t.accumulatedMs
+        if (t.visibleSince) ms += Date.now() - t.visibleSince
+        const deltaSec = Math.max(4, Math.round(ms / 1000))
+        t.accumulatedMs = 0
+        t.visibleSince = Date.now()
+        t.humanSent = true
+        fetch('/api/visit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'ping',
+            path: cleanPath,
+            deltaSec,
+            interacted: t.interacted,
+            isBotHint: Boolean(navigator.webdriver || !window.screen || window.screen.width === 0),
+            device: window.innerWidth <= 768 ? 'mobile' : 'desktop',
+          }),
+        }).catch(() => {})
+      }
+    }, 4000)
+
+    return () => {
+      clearTimeout(timer)
+      clearTimeout(dwellTimer)
+    }
+  }, [router.isReady, router.asPath, router.pathname])
 
   // Calculate canonical URL dynamically without query parameters
   const canonicalPath = router.asPath.split('?')[0].replace(/\/+$/, '')
