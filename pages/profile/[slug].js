@@ -385,15 +385,27 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
   const [changeDir, setChangeDir] = useState(null)
   const [isCountingUp, setIsCountingUp] = useState(true)
 
-  // Current active milestone tier (Bronze, Silver, Gold, Diamond, Centurion)
-  const currentTier = useMemo(() => {
-    return getMilestoneTier(liveFollowers || profile.followers_count || 0)
-  }, [liveFollowers, profile.followers_count])
-
   // Live follower count from laptop fetch
   const [liveFetchedCount, setLiveFetchedCount] = useState(null) // null = not yet received
   const [isLiveFetched, setIsLiveFetched] = useState(false)      // true = laptop returned fresh data
   const [liveFetchPending, setLiveeFetchPending] = useState(true) // still waiting for laptop
+
+  // Static milestone follower count (prevents 10K -> 100K -> 50M flicker during initial odometer count-up)
+  const staticTrophyFollowers = liveFetchedCount || profile.followers_count || 0
+
+  // Current active milestone tier (Bronze, Silver, Gold, Diamond, Centurion)
+  const currentTier = useMemo(() => {
+    return getMilestoneTier(staticTrophyFollowers)
+  }, [staticTrophyFollowers])
+
+  // Compact live ticker loop for Daily Growth USP box
+  const [growthTickerIdx, setGrowthTickerIdx] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => {
+      setGrowthTickerIdx(prev => (prev + 1) % 3)
+    }, 2600)
+    return () => clearInterval(id)
+  }, [])
 
   // Extract distinct available months from history (always including Sep & Aug 2026)
   const availableMonths = useMemo(() => {
@@ -810,6 +822,22 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
           0%, 100% { opacity: 1; transform: scale(1); }
           50% { opacity: 0.4; transform: scale(0.7); }
         }
+        @keyframes live-ping-ring {
+          0% { transform: scale(0.9); opacity: 0.8; }
+          75%, 100% { transform: scale(2.1); opacity: 0; }
+        }
+        @keyframes dg-shimmer {
+          0% { transform: translateX(-120%); }
+          60%, 100% { transform: translateX(220%); }
+        }
+        @keyframes dg-bar-bounce {
+          0%, 100% { transform: scaleY(0.45); }
+          50% { transform: scaleY(1); }
+        }
+        @keyframes dg-fade-slide {
+          0% { opacity: 0; transform: translateY(4px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
         .profile-page-wrapper {
           min-height: 100vh;
           background: var(--background);
@@ -1191,7 +1219,7 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
 
                 {/* Floating Trophy Badge beside profile pic (Top-Right) */}
                 <MilestoneTrophyBadge
-                  followersCount={liveFollowers || profile.followers_count || 0}
+                  followersCount={staticTrophyFollowers}
                   mode="avatar-pin"
                   onClick={() => setIsMilestonesModalOpen(true)}
                 />
@@ -1225,7 +1253,7 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
               {/* Creator Milestone Trophy Badge Pill */}
               <div style={{ marginBottom: 14 }}>
                 <MilestoneTrophyBadge
-                  followersCount={liveFollowers || profile.followers_count || 0}
+                  followersCount={staticTrophyFollowers}
                   mode="hero-pill"
                   onClick={() => setIsMilestonesModalOpen(true)}
                 />
@@ -1364,93 +1392,128 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
             </div>
           </div>
 
-          {/* Daily Growth USP Spotlight Box (Directly below Live Follower Count & above Active Unfollow Trend) */}
-          <div
-            className="card info-drama-card"
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              boxShadow: '0 4px 16px rgba(0,0,0,0.04)',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
-          >
-            <div style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              height: 3,
-              background: 'linear-gradient(90deg, #10b981, #0ea5e9)'
-            }} />
+          {/* Compact Daily Growth USP Box (Directly below Live Follower Count & above Active Unfollow Trend) */}
+          {(() => {
+            const tickerItems = [
+              { text: 'Live Gainers Updating', color: '#059669' },
+              { text: 'Active Unfollow Waves', color: '#ef4444' },
+              { text: 'All-India 24h Pulse', color: '#0284c7' }
+            ]
+            const activeTick = tickerItems[growthTickerIdx % tickerItems.length]
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 800, color: '#059669', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#10b981', boxShadow: '0 0 6px #10b981', display: 'inline-block', animation: 'pulse-dot 1.5s ease-in-out infinite' }} />
-                <Activity size={15} />
-                <span>Daily Growth · India Live Tracker</span>
-              </div>
-              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-muted)', background: 'var(--surface2)', border: '1px solid var(--border)', padding: '2px 9px', borderRadius: 100 }}>
-                Main Leaderboard
-              </span>
-            </div>
-
-            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', fontFamily: 'var(--font-display)', lineHeight: 1.35, marginBottom: 6 }}>
-              View live who is gaining and losing followers in India today
-            </div>
-
-            <p style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.55, margin: '0 0 16px' }}>
-              Compare 24-hour viral surges, fastest rising creators, and active unfollow waves across 1,290+ tracked Instagram accounts.
-            </p>
-
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <Link
-                href="/live?tab=daily_growth"
+            return (
+              <div
+                className="card"
                 style={{
-                  flex: '1 1 200px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  padding: '11px 16px',
-                  borderRadius: 12,
-                  background: '#059669',
-                  color: '#ffffff',
-                  fontSize: 13.5,
-                  fontWeight: 750,
-                  textDecoration: 'none',
-                  boxShadow: '0 2px 10px rgba(5, 150, 105, 0.22)',
-                  transition: 'opacity 0.15s ease'
-                }}
-              >
-                <TrendingUp size={16} />
-                <span>Explore Live Daily Growth</span>
-                <ArrowUpRight size={15} />
-              </Link>
-
-              <Link
-                href="/live?tab=daily_growth&mode=losers"
-                style={{
-                  flex: '1 1 180px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 7,
-                  padding: '11px 14px',
-                  borderRadius: 12,
-                  background: 'var(--surface2)',
-                  color: 'var(--text)',
+                  background: 'var(--surface)',
                   border: '1px solid var(--border)',
-                  fontSize: 13,
-                  fontWeight: 700,
-                  textDecoration: 'none'
+                  borderRadius: 14,
+                  padding: '13px 15px',
+                  marginBottom: 16,
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
+                  position: 'relative',
+                  overflow: 'hidden'
                 }}
               >
-                <TrendingDown size={15} color="#ef4444" />
-                <span>Who&apos;s Losing Followers</span>
-              </Link>
-            </div>
-          </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 7 }}>
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <span style={{ position: 'relative', width: 8, height: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: '#10b981', animation: 'live-ping-ring 1.6s cubic-bezier(0,0,0.2,1) infinite' }} />
+                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
+                    </span>
+                    <span style={{ fontSize: 11, fontWeight: 800, color: '#059669', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
+                      Daily Growth
+                    </span>
+                    {/* Equalizer live loop bars */}
+                    <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 2, height: 11 }} aria-hidden="true">
+                      <span style={{ width: 2, height: 10, borderRadius: 2, background: '#10b981', transformOrigin: 'bottom', animation: 'dg-bar-bounce 1.1s ease-in-out infinite' }} />
+                      <span style={{ width: 2, height: 10, borderRadius: 2, background: '#0ea5e9', transformOrigin: 'bottom', animation: 'dg-bar-bounce 1.1s ease-in-out 0.25s infinite' }} />
+                      <span style={{ width: 2, height: 10, borderRadius: 2, background: '#10b981', transformOrigin: 'bottom', animation: 'dg-bar-bounce 1.1s ease-in-out 0.5s infinite' }} />
+                    </span>
+                  </div>
+
+                  <span
+                    key={growthTickerIdx}
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 750,
+                      color: activeTick.color,
+                      background: 'var(--surface2)',
+                      border: '1px solid var(--border)',
+                      padding: '2px 8px',
+                      borderRadius: 100,
+                      animation: 'dg-fade-slide 0.35s ease'
+                    }}
+                  >
+                    {activeTick.text}
+                  </span>
+                </div>
+
+                <div style={{ fontSize: 14, fontWeight: 750, color: 'var(--text)', fontFamily: 'var(--font-display)', lineHeight: 1.35, marginBottom: 10 }}>
+                  View live who&apos;s gaining and losing followers in India
+                </div>
+
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Link
+                    href="/live?tab=daily_growth"
+                    style={{
+                      flex: '1 1 170px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      padding: '9px 12px',
+                      borderRadius: 10,
+                      background: '#059669',
+                      color: '#ffffff',
+                      fontSize: 12.5,
+                      fontWeight: 750,
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        width: '40%',
+                        background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent)',
+                        animation: 'dg-shimmer 3.2s ease-in-out infinite'
+                      }}
+                    />
+                    <TrendingUp size={14} />
+                    <span>Open Daily Growth</span>
+                    <ArrowUpRight size={14} />
+                  </Link>
+
+                  <Link
+                    href="/live?tab=daily_growth&mode=losers"
+                    style={{
+                      flex: '0 1 auto',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 5,
+                      padding: '9px 12px',
+                      borderRadius: 10,
+                      background: 'var(--surface2)',
+                      color: 'var(--text)',
+                      border: '1px solid var(--border)',
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <TrendingDown size={14} color="#ef4444" />
+                    <span>Losers</span>
+                  </Link>
+                </div>
+              </div>
+            )
+          })()}
 
 
           {/* Social Drama & Growth Meter widget */}
