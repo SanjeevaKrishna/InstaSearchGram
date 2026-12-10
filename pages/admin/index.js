@@ -6349,13 +6349,22 @@ export default function AdminPanel() {
 
           const srcLabel = (src, ref) => {
             if (src === 'google') return 'Google Search'
+            if (src === 'chatgpt') return 'ChatGPT'
+            if (src === 'perplexity') return 'Perplexity AI'
+            if (src === 'claude') return 'Claude AI'
+            if (src === 'gemini') return 'Google Gemini'
             if (src === 'instagram') return 'Instagram'
             if (src === 'youtube') return 'YouTube'
             if (src === 'bing') return 'Bing Search'
             if (src === 'facebook') return 'Facebook'
             if (src === 'x') return 'X / Twitter'
             if (src === 'reddit') return 'Reddit'
-            if (src === 'direct') return 'Direct / Bookmark'
+            if (src === 'linkedin') return 'LinkedIn'
+            if (src === 'whatsapp') return 'WhatsApp'
+            if (src === 'telegram') return 'Telegram'
+            if (src === 'pinterest') return 'Pinterest'
+            if (src === 'search') return 'DuckDuckGo / Yahoo'
+            if (src === 'direct') return 'Direct / No Referrer'
             return ref ? `Referral (${ref})` : 'Other Referral'
           }
 
@@ -6624,7 +6633,7 @@ export default function AdminPanel() {
                                 <div>
                                   <div style={{ fontSize: 13.5, fontWeight: 700 }}>{srcLabel(s.source)}</div>
                                   <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                                    {s.exploredCount} explored 2+ pages
+                                    {s.exploredCount} explored 2+ pages{s.source === 'direct' ? ' • typed URL, app share, Incognito, or bookmark' : ''}
                                   </div>
                                 </div>
                                 <div style={{ textAlign: 'right' }}>

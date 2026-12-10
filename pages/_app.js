@@ -185,12 +185,12 @@ export default function App({ Component, pageProps }) {
       }).catch(() => {})
     }, 450)
 
-    // Confirm human dwell after 4s visible stay even if user only reads without scrolling
+    // Confirm human dwell after 12s visible stay even if user reads without scrolling (filters out 3-5s headless bots)
     const dwellTimer = setTimeout(() => {
       if (!document.hidden && t.activePath === cleanPath && !t.humanSent) {
         let ms = t.accumulatedMs
         if (t.visibleSince) ms += Date.now() - t.visibleSince
-        const deltaSec = Math.max(4, Math.round(ms / 1000))
+        const deltaSec = Math.max(12, Math.round(ms / 1000))
         t.accumulatedMs = 0
         t.visibleSince = Date.now()
         t.humanSent = true
@@ -207,7 +207,7 @@ export default function App({ Component, pageProps }) {
           }),
         }).catch(() => {})
       }
-    }, 4000)
+    }, 12000)
 
     return () => {
       clearTimeout(timer)

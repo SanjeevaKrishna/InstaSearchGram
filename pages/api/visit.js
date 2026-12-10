@@ -99,7 +99,7 @@ export default async function handler(req, res) {
       let kind = 'pending'
       if (isBot || decoded?.kind === 'bot') {
         kind = 'bot'
-      } else if (decoded?.kind === 'human' || isHumanInteraction || totalDur >= 3) {
+      } else if (decoded?.kind === 'human' || isHumanInteraction || pages.length >= 2 || totalDur >= 12) {
         kind = 'human'
       }
 

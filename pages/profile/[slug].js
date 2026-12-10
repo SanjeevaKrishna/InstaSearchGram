@@ -1559,6 +1559,7 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
                     <Link
                       key={m}
                       href={`/milestone/${encodedSlug}/${label.replace('.', '-')}`}
+                      rel="nofollow"
                       style={{
                         padding: '5px 11px',
                         background: 'linear-gradient(135deg, rgba(99,102,241,0.08), rgba(168,85,247,0.08))',
@@ -1732,6 +1733,7 @@ export default function ProfilePage({ profile, slug, rank = null, trendingProfil
                       <Link
                         key={m}
                         href={`/milestone/${encodedSlug}/${label.replace('.', '-')}`}
+                        rel="nofollow"
                         onClick={() => setIsMilestonesModalOpen(false)}
                         style={{
                           display: 'flex',

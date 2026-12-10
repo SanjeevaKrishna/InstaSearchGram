@@ -564,6 +564,7 @@ export default function MilestoneCelebrationPage({ profile, milestoneValue, achi
           {prevMilestone ? (
             <Link
               href={`/milestone/${slug}/${formatMilestoneLabel(prevMilestone).replace('.', '-')}`}
+              rel="nofollow"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -582,6 +583,7 @@ export default function MilestoneCelebrationPage({ profile, milestoneValue, achi
           {nextMilestone ? (
             <Link
               href={`/milestone/${slug}/${formatMilestoneLabel(nextMilestone).replace('.', '-')}`}
+              rel="nofollow"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -596,6 +598,65 @@ export default function MilestoneCelebrationPage({ profile, milestoneValue, achi
               <ChevronRight size={16} />
             </Link>
           ) : <div />}
+        </div>
+
+        {/* Discovery Links back into core indexable hubs */}
+        <div style={{
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          marginTop: 22,
+          paddingTop: 18,
+          borderTop: '1px solid #e2e8f0'
+        }}>
+          <Link
+            href={`/profile/${slug}`}
+            style={{
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: '#334155',
+              textDecoration: 'none',
+              padding: '7px 14px',
+              borderRadius: 100,
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0'
+            }}
+          >
+            @{profile?.instagram_handle || slug} Live Stats
+          </Link>
+          <Link
+            href="/live?tab=daily_growth"
+            style={{
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: '#2563eb',
+              textDecoration: 'none',
+              padding: '7px 14px',
+              borderRadius: 100,
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe'
+            }}
+          >
+            Daily Growth Rankings
+          </Link>
+          <Link
+            href="/trending"
+            style={{
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: '#475569',
+              textDecoration: 'none',
+              padding: '7px 14px',
+              borderRadius: 100,
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0'
+            }}
+          >
+            Trending Reels &amp; Posts
+          </Link>
         </div>
 
       </div>
